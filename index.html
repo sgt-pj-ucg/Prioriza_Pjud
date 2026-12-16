@@ -1277,7 +1277,7 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
     <h3>Cargar planilla Excel</h3>
     <div id="excelPaso1">
       <p class="subt">Selecciona el archivo y confirma el mes que estás cargando. Se analizarán solo las filas cuya FECHA RELACIÓN caiga en ese mes.
-      Se reconocen las columnas ROL, AÑO, LIBRO, MATERIA, TIPO, TIPO RECURSO, COMPLEJIDAD, ESTADO, RIJA, SUSPENSIÓN, DÍAS PARA REANUDAR, FECHA INGRESO y FECHA RELACIÓN, en cualquier orden.</p>
+      Se reconocen las columnas ROL, AÑO, LIBRO, MATERIA, TIPO, TIPO RECURSO, COMPLEJIDAD, ESTADO, RIJA, SUSPENSIÓN, DÍAS PARA REANUDAR, FECHA INGRESO y FECHA RELACIÓN (o F/RELACION), en cualquier orden.</p>
       <div class="campo-editar">
         <label for="excelArchivo">Archivo Excel (.xlsx / .xls)</label>
         <input type="file" id="excelArchivo" accept=".xlsx,.xls,.xlsm">
@@ -1287,9 +1287,9 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
         <input type="month" id="excelMes">
       </div>
       <div class="campo-editar">
-        <label for="excelInventario">Inventario de causas, para identificar el recurso (opcional)</label>
+        <label for="excelInventario">Inventario de causas: aporta el tipo de recurso y la materia (opcional)</label>
         <input type="file" id="excelInventario" accept=".xlsx,.xls,.xlsm">
-        <p class="subt">Solo se necesita si la planilla no trae la columna TIPO RECURSO.</p>
+        <p class="subt">Elígelo junto con la planilla si esta no trae TIPO RECURSO o MATERIA.</p>
       </div>
       <div class="popup-acciones">
         <button class="btn btn-secundario" id="btnCancelarExcel1">Cancelar</button>
@@ -1916,6 +1916,24 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     });
     return hojas;
   }
+  /** Suma al `mapa` {clave: materia} las hojas que traigan ROL, AÑO, LIBRO y MATERIA (el inventario). */
+  function materiasDelLibro(mapa, libroXls){
+    libroXls.SheetNames.forEach(function(nombre){
+      var filas = XLSX.utils.sheet_to_json(libroXls.Sheets[nombre], {header:1, defval:''})
+        .filter(function(f){ return f.some(function(c){ return String(c).trim()!==''; }); });
+      var fe = detectarFilaEncabezados(filas, ['ROL',['TIPOLIBRO','LIBRO'],['ANIO','ANO'],'MATERIA']);
+      if(fe<0) return;
+      var headers = filas[fe].map(String);
+      var iRol = buscarColumnaExcel(headers,'ROL');
+      var iAnio = buscarColumnaExcel(headers,'ANIO'); if(iAnio<0) iAnio = buscarColumnaExcel(headers,'ANO');
+      var iLibro = buscarColumnaExcel(headers,'TIPOLIBRO'); if(iLibro<0) iLibro = buscarColumnaExcel(headers,'LIBRO');
+      var iMat = buscarColumnaExcel(headers,'MATERIA');
+      for(var i=fe+1; i<filas.length; i++){
+        var f = filas[i], materia = String(f[iMat]||'').trim();
+        if(materia) mapa[claveCruce(f[iRol], f[iAnio], f[iLibro])] = materia;
+      }
+    });
+  }
   /** Columna TIPO (D/A): nunca debe tomar "TIPO RECURSO" ni "TIPO LIBRO" por contener la palabra. */
   function columnaTipo(headers){
     var norms = headers.map(normalizarTxt), exacta = norms.indexOf('TIPO');
@@ -2322,6 +2340,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     llamarServicio({accion:'listar'}).then(function(datos){
       estado.causas = datos.causas;
       estado.config = datos.config;
+      estado.datosCargados = true;
       actualizarSnapshotDashboard(estado.causas.filter(function(c){ return !c.acumulada; }));
       poblarFiltroLibro(document.getElementById('filtroLibroStock'), estado.causas);
       poblarFiltroLibro(document.getElementById('filtroLibroDashboard'), estado.causas);
@@ -4727,8 +4746,17 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     var mesInput = document.getElementById('excelMes').value;
     if(!archivo){ mostrarToast('Selecciona un archivo Excel.', 'error'); return; }
     if(!mesInput){ mostrarToast('Selecciona el mes que estás cargando.', 'error'); return; }
+    // Para saber cuáles son nuevas hay que tener la base leída: si todavía no llega, se espera antes de analizar.
+    if(!estado.datosCargados){
+      var boton = this; boton.disabled = true; boton.textContent = 'Leyendo la base…';
+      llamarServicio({accion:'listar'}).then(function(datos){
+        estado.causas = datos.causas; estado.config = datos.config; estado.datosCargados = true;
+        boton.disabled = false; boton.textContent = 'Analizar archivo'; boton.click();
+      }).catch(function(err){ boton.disabled = false; boton.textContent = 'Analizar archivo'; mostrarErrorGlobal(err); });
+      return;
+    }
 
-    var mapaRecursos = {}, hojasRecurso = 0;
+    var mapaRecursos = {}, mapaMaterias = {}, hojasRecurso = 0;
     var lector = new FileReader();
     lector.onload = function(e){
       var libro;
@@ -4739,9 +4767,9 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         return;
       }
       hojasRecurso += recursosDelLibro(mapaRecursos, libro);
-      var resultadoHoja = elegirHojaConColumnas(libro, ['ROL','LIBRO',['ANIO','ANO'],'FECHARELACION'], 'BASE');
+      var resultadoHoja = elegirHojaConColumnas(libro, ['ROL','LIBRO',['ANIO','ANO'],['FECHARELACION','FRELACION']], 'BASE');
       if(!resultadoHoja){
-        mostrarToast('No se encontraron las columnas ROL, AÑO, LIBRO y FECHA RELACIÓN en ninguna hoja del archivo. Revisa que esos encabezados existan (pueden tener otras columnas antes, no es necesario que sean la fila 1).', 'error');
+        mostrarToast('No se encontraron las columnas ROL, AÑO, LIBRO y FECHA RELACIÓN (o F/RELACION) en ninguna hoja del archivo. Revisa que esos encabezados existan (pueden tener otras columnas antes, no es necesario que sean la fila 1).', 'error');
         return;
       }
       var filas = resultadoHoja.filas, filaEncabezados = resultadoHoja.filaEncabezados;
@@ -4752,9 +4780,9 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         libro: buscarColumnaExcel(headers,'LIBRO'),
         fechaIngreso: buscarColumnaExcel(headers,'FECHAINGRESO'),
         observacion: buscarColumnaExcel(headers,'OBSERVACION'),
-        fechaRelacion: buscarColumnaExcel(headers,'FECHARELACION'),
+        fechaRelacion: (function(){ var i=buscarColumnaExcel(headers,'FECHARELACION'); return i>-1?i:buscarColumnaExcel(headers,'FRELACION'); })(),
         materia: buscarColumnaExcel(headers,'MATERIA'),
-        tipo: columnaTipo(headers),
+        tipo: (function(){ var i=columnaTipo(headers); return i>-1?i:buscarColumnaExcel(headers,'DEFINITIVA'); })(),
         complejidad: buscarColumnaExcel(headers,'COMPLEJIDAD'),
         estado: buscarColumnaExcel(headers,'ESTADO'),
         rija: buscarColumnaExcel(headers,'RIJA'),
@@ -4794,13 +4822,14 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         if(!obj.anio) motivos.push('Falta AÑO');
         if(!m) motivos.push('Fecha relación no reconocida');
 
+        if(!obj.materia) obj.materia = mapaMaterias[claveCruce(obj.rol, obj.anio, obj.libro)] || '';
         var recurso = mapaRecursos[claveCruce(obj.rol, obj.anio, obj.libro)] || '';
         if(recurso){ obj.tipoRecurso = recurso; if(recurso==='hecho') obj.recursoHecho = true; }
 
         var esInconsistente = motivos.length>0;
         var esDuplicado = !esInconsistente && duplicadosActuales[claveDup(obj)];
 
-        dentro.push({ obj:obj, inconsistente:esInconsistente, motivos:motivos, duplicado:esDuplicado, marcada: !esInconsistente });
+        dentro.push({ obj:obj, inconsistente:esInconsistente, motivos:motivos, duplicado:esDuplicado, marcada: !esInconsistente && !esDuplicado });
       }
 
       filasPreviewExcel = dentro;
@@ -4811,7 +4840,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     var lectorInventario = new FileReader();
     lectorInventario.onload = function(e){
       var n = 0;
-      try{ n = recursosDelLibro(mapaRecursos, XLSX.read(new Uint8Array(e.target.result), {type:'array'})); }
+      try{ var libroInv = XLSX.read(new Uint8Array(e.target.result), {type:'array'}); n = recursosDelLibro(mapaRecursos, libroInv); materiasDelLibro(mapaMaterias, libroInv); }
       catch(err){ n = 0; }
       if(!n){ mostrarToast('El inventario no tiene una hoja con las columnas ROL, AÑO, LIBRO y TIPO RECURSO.', 'error'); return; }
       hojasRecurso += n;
@@ -4844,7 +4873,8 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       var inc = filasPreviewExcel.filter(function(r){return r.inconsistente;}).length;
       document.getElementById('excelResumen').innerHTML =
         'Hoja detectada: <b>'+escaparAtributo(nombreHoja)+'</b> · Mes: <b>'+etiquetaMes(mesInput)+'</b> · Filas en ese mes: <b>'+filasPreviewExcel.length+'</b>'+
-        ' · Ya existían (se ingresarán marcadas): <b>'+dup+'</b>'+
+        ' · <b>Nuevas: '+(filasPreviewExcel.length-dup-inc)+'</b>'+
+        ' · Ya existían (quedan sin marcar, no se cargan): <b>'+dup+'</b>'+
         ' · Con datos incompletos (revisar antes de incluir): <b>'+inc+'</b>'+
         (fuera>0 ? ' · Fuera de ese mes (no se muestran): <b>'+fuera+'</b>' : '')+
         resumenRecursos(filasPreviewExcel, hayInventario);
