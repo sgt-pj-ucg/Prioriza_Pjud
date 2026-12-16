@@ -621,6 +621,46 @@ tr.fila-clicable{cursor:pointer;}
 .sel-estado.chip-apagado{background:#F0F2F5;color:var(--texto-suave);}
 
 /* -------- popup rápido: fecha y días al marcar "Suspendida Procedimiento" -------- */
+/* -------- buscador siempre disponible -------- */
+.dock-buscar{position:fixed;right:var(--e4);bottom:var(--e4);z-index:150;display:flex;align-items:center;gap:var(--e2);}
+#app.oculto ~ .dock-buscar{display:none;}
+body:has(#barraStaging:not(.oculto)) .dock-buscar{bottom:96px;}
+.dock-btn{height:48px;border:0;border-radius:24px;background:var(--azul-profundo);color:#fff;display:flex;align-items:center;justify-content:center;gap:var(--e2);
+  box-shadow:0 4px 16px rgba(15,42,74,.24);font-size:14px;font-weight:600;transition:transform var(--transicion),background var(--transicion);}
+.dock-btn:hover{background:var(--azul-medio);transform:translateY(-2px);}
+.dock-btn:focus-visible,.busq-item:focus-visible,.busq-ver:focus-visible,.busq-cerrar:focus-visible{outline:2px solid var(--acento);outline-offset:2px;}
+.dock-btn svg{width:20px;height:20px;flex:none;}
+.dock-buscar-abrir{padding:0 var(--e3) 0 20px;}
+.dock-tecla{font:600 12px/1 'Consolas',monospace;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:4px 8px;margin-left:var(--e1);}
+.dock-subir{width:48px;background:var(--superficie);color:var(--azul-profundo);border:1px solid var(--borde);}
+.dock-subir:hover{background:var(--azul-claro);}
+.busq-fondo{position:fixed;inset:0;z-index:240;background:rgba(15,42,74,.45);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding:10vh var(--e3) var(--e3);}
+.busq-panel{width:min(720px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--superficie);border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(15,42,74,.35);}
+.busq-cabeza{display:flex;align-items:center;gap:var(--e2);padding:var(--e2) var(--e3);border-bottom:2px solid var(--acento);}
+.busq-cabeza svg{width:20px;height:20px;color:var(--texto-suave);flex:none;}
+.busq-cabeza input{flex:1;min-width:0;border:0;outline:0;font-size:18px;padding:var(--e2) 0;background:transparent;color:var(--texto);}
+.busq-cerrar{border:1px solid var(--borde);background:var(--superficie);border-radius:6px;font-size:12px;color:var(--texto-suave);padding:4px 8px;}
+.busq-lista{overflow-y:auto;flex:1;min-height:0;}
+.busq-item{display:flex;width:100%;gap:var(--e3);align-items:center;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--borde);border-left:3px solid transparent;padding:var(--e2) var(--e3);color:var(--texto);}
+.busq-item.activo{background:var(--azul-claro);border-left-color:var(--acento);}
+.busq-rol{font-weight:700;font-variant-numeric:tabular-nums;min-width:96px;color:var(--azul-profundo);}
+.busq-datos{flex:1;min-width:0;line-height:1.35;}
+.busq-datos b{display:block;font-size:13px;}
+.busq-datos span{display:block;font-size:12px;color:var(--texto-suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.busq-marcas{display:flex;align-items:center;gap:var(--e2);font-size:12px;color:var(--texto-suave);white-space:nowrap;}
+.busq-punto{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;background:var(--gris);}
+.busq-vacio{padding:var(--e5) var(--e3);text-align:center;color:var(--texto-suave);}
+.busq-pie{display:flex;justify-content:space-between;align-items:center;gap:var(--e2);flex-wrap:wrap;padding:var(--e2) var(--e3);border-top:1px solid var(--borde);font-size:12px;color:var(--texto-suave);}
+.busq-ver{border:1px solid var(--azul-profundo);background:var(--superficie);color:var(--azul-profundo);border-radius:8px;font-size:12px;font-weight:600;padding:8px var(--e3);}
+.busq-ver:hover{background:var(--azul-claro);}
+@media (max-width:600px){
+  .dock-buscar{right:var(--e3);bottom:var(--e3);}
+  .dock-buscar-abrir{width:48px;padding:0;} .dock-buscar-abrir span{display:none;}
+  .busq-fondo{padding:var(--e2);} .busq-panel{max-height:calc(100dvh - 16px);}
+  .busq-ayuda{display:none;} .busq-rol{min-width:80px;} .busq-estado{display:none;}
+}
+@media print{ .dock-buscar,.busq-fondo{display:none!important;} }
+
 .popup-fondo{position:fixed;inset:0;background:rgba(15,42,74,.45);z-index:250;
   display:flex;align-items:center;justify-content:center;padding:var(--e3);}
 .popup-caja{background:var(--superficie);border-radius:var(--radio);box-shadow:0 20px 60px rgba(0,0,0,.3);
@@ -809,8 +849,6 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
           <button class="btn btn-secundario" id="btnActualizarMaterias"><svg class="icono-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l1.93-1.93a5 5 0 0 0-7.07-7.07L10.5 5.5"/><path d="M14 11a5 5 0 0 0-7.07 0L5 12.93a5 5 0 0 0 7.07 7.07l1.43-1.43"/></svg> Actualizar materias desde Stock</button>
           <button class="btn btn-secundario" id="btnCargarRecursosHecho" title="Sube el inventario (hoja 'inventario causas') y marca el tipo de recurso de cada causa: Hecho, Casación o Apelación"><svg class="icono-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0L7 7zM17 7l-3 7a3 3 0 0 0 6 0l-3-7z"/></svg> Cargar tipos de recurso</button>
           <input type="file" id="archivoRecursosHecho" accept=".xlsx,.xls,.xlsm" class="oculto">
-          <button class="btn btn-secundario" id="btnCompletarMaterias" title="Sube el inventario: completa la materia de las causas que no la tienen y quita los comentarios que solo repiten el tipo de recurso">Completar materias (inventario)</button>
-          <input type="file" id="archivoCompletarMaterias" accept=".xlsx,.xls,.xlsm" class="oculto">
           <button class="btn btn-secundario" id="btnLimpiarFiltrosStock">Limpiar</button>
         </div>
         <div class="fila-filtros-rapidos">
@@ -1274,6 +1312,31 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
   </div>
 </div>
 
+<div class="dock-buscar">
+  <button type="button" class="dock-btn dock-subir oculto" id="btnSubir" aria-label="Volver arriba" title="Volver arriba">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+  <button type="button" class="dock-btn dock-buscar-abrir" id="btnBuscarGlobal" aria-label="Buscar causa (tecla /)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <span>Buscar causa</span><span class="dock-tecla">/</span>
+  </button>
+</div>
+<div class="busq-fondo oculto" id="busqGlobal">
+  <div class="busq-panel" role="dialog" aria-modal="true" aria-label="Buscar causa">
+    <div class="busq-cabeza">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="text" id="busqTexto" placeholder="ROL, ROL/año, libro o materia…" autocomplete="off" spellcheck="false" aria-controls="busqLista">
+      <button type="button" class="busq-cerrar" id="busqCerrar">Esc</button>
+    </div>
+    <div class="busq-lista" id="busqLista" role="listbox"></div>
+    <div class="busq-pie">
+      <span id="busqCuenta"></span>
+      <span class="busq-ayuda">↑ ↓ para moverse · Enter abre la ficha</span>
+      <button type="button" class="busq-ver oculto" id="busqVerStock">Ver en Stock</button>
+    </div>
+  </div>
+</div>
+
 <div id="modalExcel" class="popup-fondo oculto">
   <div class="popup-caja popup-caja-ancha">
     <h3>Cargar planilla Excel</h3>
@@ -1567,7 +1630,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         case 'cargarStock': return accionCargarStock(cuerpo.filas||[]);
         case 'actualizarMaterias': return accionActualizarMaterias();
         case 'marcarTiposRecurso': return accionMarcarTiposRecurso(cuerpo.mapa||{});
-        case 'completarDesdeInventario': return accionCompletarDesdeInventario(cuerpo.parches||[]);
         case 'registrarVistaSala': return accionRegistrarVistaSala(cuerpo.idsFila||[], cuerpo.fecha);
         case 'devolverADisponible': return accionDevolverADisponible(cuerpo.idsFila||[]);
         case 'generarRanking': return accionGenerarRanking();
@@ -1937,17 +1999,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       }
     });
   }
-  /** Textos de TIPO RECURSO del inventario. Un comentario de planilla que es solo uno de ellos no es una observación. */
-  function etiquetasRecursoDelLibro(mapa, libroXls){
-    libroXls.SheetNames.forEach(function(nombre){
-      var filas = XLSX.utils.sheet_to_json(libroXls.Sheets[nombre], {header:1, defval:''})
-        .filter(function(f){ return f.some(function(c){ return String(c).trim()!==''; }); });
-      var fe = detectarFilaEncabezados(filas, COLUMNAS_RECURSO);
-      if(fe<0) return;
-      var iRec = buscarColumnaExcel(filas[fe].map(String),'TIPORECURSO');
-      for(var i=fe+1; i<filas.length; i++){ var k = normalizarTxt(filas[i][iRec]); if(k) mapa[k] = true; }
-    });
-  }
   /** Columna TIPO (D/A): nunca debe tomar "TIPO RECURSO" ni "TIPO LIBRO" por contener la palabra. */
   function columnaTipo(headers){
     var norms = headers.map(normalizarTxt), exacta = norms.indexOf('TIPO');
@@ -2000,22 +2051,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         return { idFila:x.c.idFila, cambios:{ tipoRecurso:x.debe, recursoHecho: x.debe==='hecho' ? true : '' } };
       });
       return { ok:true, cambiadas:cambios.length, parches:parches };
-    });
-  }
-
-  /** Escribe la materia faltante y borra los comentarios que solo repetían el tipo de recurso. No toca las
-   *  observaciones escritas por las personas (campo "comentarios") ni la "última modificación". */
-  function accionCompletarDesdeInventario(parches){
-    return ejecutarEnLotes(parches, function(batch, lote){
-      lote.forEach(function(p){ batch.update(db.collection('causas').doc(String(p.idFila)), p.cambios); });
-    }).then(function(){
-      var mat = parches.filter(function(p){ return p.cambios.materia; }).length;
-      var com = parches.filter(function(p){ return p.cambios.observacion===''; }).length;
-      return db.collection('historial').add({
-        causaId:'', rol:'', anio:'', libro:'',
-        descripcion:'Desde inventario: materia completada en '+mat+' causa(s) y comentario de tipo de recurso quitado en '+com,
-        fecha: firebase.firestore.FieldValue.serverTimestamp()
-      }).catch(function(e){ console.error('No se pudo registrar el resumen:', e); }).then(function(){ return { ok:true, parches:parches }; });
     });
   }
 
@@ -3607,6 +3642,16 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   var filtroSalaStock = false;
   var filtroObsStock = false;
 
+  function sinTildes(t){ return String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  /** Cada palabra escrita debe aparecer en la causa (en cualquier orden y sin importar tildes).
+   *  "1201/2026" se entiende como ROL y año. */
+  function coincideBusqueda(c, texto){
+    var palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
+    if(!palabras.length) return true;
+    var pack = sinTildes([c.rol,c.anio,c.libro,c.materia,c.tipo].join(' ') + ' ' + c.rol + '/' + c.anio);
+    return palabras.every(function(p){ return pack.indexOf(p) > -1; });
+  }
+
   /** `omitir` deja de aplicar UN filtro puntual ('estado'|'rija'|'acumulada') — lo usan
    *  los contadores de los chips para mostrar cuántas causas quedarían con ESE chip
    *  activado, respetando los demás filtros ya puestos (igual que un buscador con facetas). */
@@ -3634,9 +3679,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         if(relacionDesde && mesAnio < relacionDesde) return false;
         if(relacionHasta && mesAnio > relacionHasta) return false;
       }
-      if(!texto) return true;
-      var pack = [c.rol,c.anio,c.libro,c.materia,c.tipo].join(' ').toLowerCase();
-      return pack.indexOf(texto) > -1;
+      return coincideBusqueda(c, texto);
     }).sort(function(a,b){
       // más antigua primero por FECHA RELACIÓN; las causas sin fecha válida quedan al final
       var fa = parsearFechaLocal(a.fechaRelacion), fb = parsearFechaLocal(b.fechaRelacion);
@@ -4043,55 +4086,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
           aplicarParches(datos.parches, true);   // carga de catálogo: no cuenta como modificación de la causa
           refrescarVistasDerivadas();
           mostrarToast('Tipos de recurso cargados: '+datos.cambiadas+' causa(s) actualizadas.', 'exito');
-        }).catch(mostrarErrorGlobal).finally(function(){ btn.disabled = false; });
-      });
-    };
-    lector.readAsArrayBuffer(archivo);
-  });
-
-  /* ================= COMPLETAR MATERIAS Y QUITAR COMENTARIOS DE RECURSO ================= */
-  document.getElementById('btnCompletarMaterias').addEventListener('click', function(){
-    if(!estado.datosCargados){ mostrarToast('Espera a que termine de cargar la base.', 'error'); return; }
-    var inp = document.getElementById('archivoCompletarMaterias');
-    inp.value = '';
-    inp.click();
-  });
-  document.getElementById('archivoCompletarMaterias').addEventListener('change', function(){
-    var archivo = this.files[0];
-    if(!archivo) return;
-    var lector = new FileReader();
-    lector.onload = function(e){
-      var libroXls;
-      try{ libroXls = XLSX.read(new Uint8Array(e.target.result), {type:'array'}); }
-      catch(err){ mostrarToast('No se pudo leer el archivo. ¿Es un Excel válido (.xlsx/.xls)?', 'error'); return; }
-      var materias = {}, etiquetas = {};
-      materiasDelLibro(materias, libroXls);
-      etiquetasRecursoDelLibro(etiquetas, libroXls);
-      if(!Object.keys(materias).length || !Object.keys(etiquetas).length){ mostrarToast('El archivo no es el inventario: debe traer ROL, AÑO, TIPO LIBRO, TIPO RECURSO y MATERIA.', 'error'); return; }
-      var parches = [], conMateria = 0, conComentario = 0, seguiranSinMateria = 0;
-      estado.causas.forEach(function(c){
-        var cambios = {};
-        if(c.observacion && etiquetas[normalizarTxt(c.observacion)]){ cambios.observacion = ''; conComentario++; }
-        if(!String(c.materia||'').trim()){
-          var m = materias[claveCruce(c.rol, c.anio, c.libro)];
-          if(m){ cambios.materia = m; conMateria++; }
-          else if(cambios.observacion==='') seguiranSinMateria++;
-        }
-        if(Object.keys(cambios).length) parches.push({ idFila:c.idFila, cambios:cambios });
-      });
-      if(!parches.length){ mostrarToast('No hay nada que corregir con este inventario.', 'exito'); return; }
-      confirmarAccion(
-        'Se va a completar la MATERIA en '+conMateria+' causa(s) que hoy no la tienen y a quitar el comentario que solo repite el tipo de recurso en '+conComentario+' causa(s). '+
-        (seguiranSinMateria ? 'De estas últimas, '+seguiranSinMateria+' seguirán sin materia porque el inventario no la trae. ' : '')+
-        'No se reemplaza ninguna materia existente, no se tocan las observaciones escritas en la plataforma y no se elimina ninguna causa.',
-        {titulo:'Completar materias', textoOk:'Sí, corregir'}
-      ).then(function(ok){
-        if(!ok) return;
-        var btn = document.getElementById('btnCompletarMaterias'); btn.disabled = true;
-        return llamarServicio({accion:'completarDesdeInventario', parches: parches}).then(function(datos){
-          aplicarParches(datos.parches, true);
-          refrescarVistasDerivadas();
-          mostrarToast('Listo: materia completada en '+conMateria+' causa(s) y '+conComentario+' comentario(s) quitados.', 'exito');
         }).catch(mostrarErrorGlobal).finally(function(){ btn.disabled = false; });
       });
     };
@@ -4596,6 +4590,100 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       }).catch(mostrarErrorGlobal).finally(function(){ btnOrigen.disabled=false; btnOrigen.textContent='Confirmar y marcar "En Tabla"'; });
     });
   });
+
+  /* ================= BUSCADOR SIEMPRE DISPONIBLE ================= */
+  var busqGlobal = document.getElementById('busqGlobal');
+  var busqTexto = document.getElementById('busqTexto');
+  var busqLista = document.getElementById('busqLista');
+  var busqResultados = [], busqActivo = 0;
+  var COLOR_ESTADO_BUSQ = { 'Disponible':'var(--verde)', 'En Trámite':'var(--ambar)', 'En Tabla':'var(--azul-medio)', 'Suspendida Procedimiento':'var(--purpura)', 'Desistida':'var(--rojo)' };
+
+  function abrirBuscador(){
+    busqGlobal.classList.remove('oculto');
+    busqTexto.value = '';
+    renderBuscador();
+    busqTexto.focus();
+  }
+  function cerrarBuscador(){ busqGlobal.classList.add('oculto'); }
+
+  function renderBuscador(){
+    var texto = busqTexto.value.trim(), cuenta = document.getElementById('busqCuenta'), ver = document.getElementById('busqVerStock');
+    busqActivo = 0;
+    busqResultados = [];
+    ver.classList.add('oculto');
+    cuenta.textContent = '';
+    if(!estado.datosCargados){ busqLista.innerHTML = '<div class="busq-vacio">Las causas todavía se están cargando…</div>'; return; }
+    if(!texto){ busqLista.innerHTML = '<div class="busq-vacio">Escribe un ROL (por ejemplo 1201/2026), un libro o una materia.</div>'; return; }
+    var primero = sinTildes(texto).split(/\s+/)[0].split('/')[0];
+    var peso = function(c){ var r = sinTildes(c.rol); return r===primero ? 0 : (r.indexOf(primero)===0 ? 1 : 2); };
+    busqResultados = estado.causas.filter(function(c){ return coincideBusqueda(c, texto); })
+      .sort(function(a,b){ return peso(a)-peso(b) || (Number(b.anio)||0)-(Number(a.anio)||0) || (Number(a.rol)||0)-(Number(b.rol)||0); });
+    var n = busqResultados.length;
+    cuenta.textContent = n===1 ? '1 causa' : n+' causas'+(n>40 ? ' (se muestran 40)' : '');
+    ver.classList.toggle('oculto', !n);
+    busqLista.innerHTML = !n ? '<div class="busq-vacio">No hay causas que coincidan.</div>' : busqResultados.slice(0,40).map(function(c,i){
+      var materia = String(c.materia||'').trim() || 'Sin materia';
+      return '<button type="button" role="option" class="busq-item'+(i===0?' activo':'')+'" data-i="'+i+'" aria-selected="'+(i===0)+'">'+
+        '<span class="busq-rol">'+escaparAtributo(c.rol)+'/'+escaparAtributo(c.anio)+'</span>'+
+        '<span class="busq-datos"><b>'+escaparAtributo(c.libro)+'</b><span>'+escaparAtributo(materia)+'</span></span>'+
+        '<span class="busq-marcas">'+badgeRecurso(c)+'<span class="busq-estado"><i class="busq-punto" style="background:'+(COLOR_ESTADO_BUSQ[c.estado]||'var(--gris)')+'"></i>'+escaparAtributo(c.estado)+'</span></span></button>';
+    }).join('');
+    busqLista.scrollTop = 0;
+  }
+  function marcarResultado(i){
+    var items = busqLista.querySelectorAll('.busq-item');
+    if(!items.length) return;
+    busqActivo = (i + items.length) % items.length;
+    items.forEach(function(el, j){ el.classList.toggle('activo', j===busqActivo); el.setAttribute('aria-selected', j===busqActivo); });
+    items[busqActivo].scrollIntoView({block:'nearest'});
+  }
+  function abrirResultado(i){
+    var c = busqResultados[i];
+    if(!c) return;
+    cerrarBuscador();
+    abrirModalEditar(c.idFila);
+  }
+
+  document.getElementById('btnBuscarGlobal').addEventListener('click', abrirBuscador);
+  document.getElementById('busqCerrar').addEventListener('click', cerrarBuscador);
+  busqGlobal.addEventListener('click', function(e){ if(e.target===busqGlobal) cerrarBuscador(); });
+  busqTexto.addEventListener('input', renderBuscador);
+  busqLista.addEventListener('click', function(e){
+    var item = e.target.closest('.busq-item');
+    if(item) abrirResultado(Number(item.dataset.i));
+  });
+  document.getElementById('busqVerStock').addEventListener('click', function(){
+    var texto = busqTexto.value.trim();
+    cerrarBuscador();
+    document.getElementById('btnLimpiarFiltrosStock').click();   // sin otros filtros que escondan resultados
+    var input = document.getElementById('buscadorStock');
+    input.value = texto;
+    actualizarBotonLimpiarBuscador(input);
+    irAVista('stock');
+    renderStock();
+    document.getElementById('tablaStock').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  document.addEventListener('keydown', function(e){
+    if(!busqGlobal.classList.contains('oculto')){
+      if(e.key==='Escape'){ e.preventDefault(); cerrarBuscador(); }
+      else if(e.key==='ArrowDown'){ e.preventDefault(); marcarResultado(busqActivo+1); }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); marcarResultado(busqActivo-1); }
+      else if(e.key==='Enter' && e.target===busqTexto){ e.preventDefault(); abrirResultado(busqActivo); }
+      return;
+    }
+    var abre = (e.key==='/' && !e.ctrlKey && !e.metaKey) || ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k');
+    if(!abre || document.getElementById('app').classList.contains('oculto')) return;
+    var t = e.target;
+    if(e.key==='/' && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;   // escribir "/" en un campo
+    if(document.querySelector('.popup-fondo:not(.oculto), .drawer-fondo:not(.oculto)')) return;   // no tapar una ventana o ficha abierta
+    e.preventDefault();
+    abrirBuscador();
+  });
+
+  var btnSubir = document.getElementById('btnSubir');
+  window.addEventListener('scroll', function(){ btnSubir.classList.toggle('oculto', window.scrollY < 300); }, {passive:true});
+  btnSubir.addEventListener('click', function(){ window.scrollTo({top:0, behavior:'smooth'}); });
 
   /* ================= INGESTA ================= */
   function parsearPegado(texto){
