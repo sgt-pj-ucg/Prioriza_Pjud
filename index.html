@@ -811,6 +811,7 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
           <input type="file" id="archivoRecursosHecho" accept=".xlsx,.xls,.xlsm" class="oculto">
           <button class="btn btn-secundario" id="btnCompletarMaterias" title="Sube el inventario: completa la materia de las causas que no la tienen y quita los comentarios que solo repiten el tipo de recurso">Completar materias (inventario)</button>
           <input type="file" id="archivoCompletarMaterias" accept=".xlsx,.xls,.xlsm" class="oculto">
+          <button class="btn btn-secundario" id="btnQuitarObsCarga" title="Quita el comentario que llegó desde la planilla en las causas de un mes. No toca lo escrito por los funcionarios">Quitar comentarios de carga</button>
           <button class="btn btn-secundario" id="btnLimpiarFiltrosStock">Limpiar</button>
         </div>
         <div class="fila-filtros-rapidos">
@@ -1315,6 +1316,22 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
   </div>
 </div>
 
+<div id="modalQuitarObs" class="popup-fondo oculto">
+  <div class="popup-caja">
+    <h3>Quitar comentarios de una carga</h3>
+    <p class="subt">Quita el comentario que llegó <b>desde la planilla</b> en las causas del mes elegido. Lo que escribieron los funcionarios se conserva.</p>
+    <div class="campo-editar">
+      <label for="obsMes">Mes de la fecha de relación</label>
+      <input type="month" id="obsMes">
+    </div>
+    <div class="subt" id="obsResumen"></div>
+    <div class="popup-acciones">
+      <button class="btn btn-secundario" id="btnCancelarObs">Cancelar</button>
+      <button class="btn btn-primario" id="btnConfirmarObs">Quitar comentarios</button>
+    </div>
+  </div>
+</div>
+
 <div id="modalExcelStock" class="popup-fondo oculto">
   <div class="popup-caja popup-caja-ancha">
     <h3>Cargar planilla Excel — listado Stock</h3>
@@ -1568,6 +1585,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         case 'actualizarMaterias': return accionActualizarMaterias();
         case 'marcarTiposRecurso': return accionMarcarTiposRecurso(cuerpo.mapa||{});
         case 'completarDesdeInventario': return accionCompletarDesdeInventario(cuerpo.parches||[]);
+        case 'quitarObservacionPlanilla': return accionQuitarObservacionPlanilla(cuerpo.idsFila||[], cuerpo.mes);
         case 'registrarVistaSala': return accionRegistrarVistaSala(cuerpo.idsFila||[], cuerpo.fecha);
         case 'devolverADisponible': return accionDevolverADisponible(cuerpo.idsFila||[]);
         case 'generarRanking': return accionGenerarRanking();
@@ -2017,6 +2035,19 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         fecha: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(e){ console.error('No se pudo registrar el resumen:', e); }).then(function(){ return { ok:true, parches:parches }; });
     });
+  }
+
+  /** Vacía SOLO la observación que llegó desde la planilla; "comentarios" (lo escrito por funcionarios) no se toca. */
+  function accionQuitarObservacionPlanilla(idsFila, mes){
+    return ejecutarEnLotes(idsFila, function(batch, lote){
+      lote.forEach(function(id){ batch.update(db.collection('causas').doc(String(id)), { observacion:'' }); });
+    }).then(function(){
+      return db.collection('historial').add({
+        causaId:'', rol:'', anio:'', libro:'',
+        descripcion:'Comentarios de planilla quitados en '+idsFila.length+' causa(s) con fecha de relación '+mes,
+        fecha: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function(e){ console.error('No se pudo registrar el resumen:', e); });
+    }).then(function(){ return { ok:true, parches: idsFila.map(function(id){ return { idFila:id, cambios:{ observacion:'' } }; }) }; });
   }
 
   /* ---------------- control de causas en tabla: fechas ---------------- */
@@ -4047,6 +4078,55 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       });
     };
     lector.readAsArrayBuffer(archivo);
+  });
+
+  /* ================= QUITAR COMENTARIOS DE PLANILLA DE UNA CARGA ================= */
+  var modalQuitarObs = document.getElementById('modalQuitarObs');
+  var idsQuitarObs = [];
+  function mesDeRelacion(c){
+    var m = String(c.fechaRelacion||'').match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    return m ? m[3]+'-'+('0'+m[2]).slice(-2) : '';
+  }
+  function resumirQuitarObs(){
+    var mes = document.getElementById('obsMes').value, textos = {}, propias = 0;
+    idsQuitarObs = [];
+    estado.causas.forEach(function(c){
+      if(!mes || mesDeRelacion(c)!==mes) return;
+      if(String(c.comentarios||'').trim()) propias++;
+      var t = String(c.observacion||'').trim();
+      if(!t) return;
+      idsQuitarObs.push(c.idFila);
+      textos[t] = (textos[t]||0)+1;
+    });
+    var lista = Object.keys(textos).sort(function(a,b){ return textos[b]-textos[a]; });
+    document.getElementById('obsResumen').innerHTML = !idsQuitarObs.length
+      ? 'No hay comentarios de planilla en ese mes.'+(propias?' Hay '+propias+' causa(s) con notas de funcionarios, que se conservan.':'')
+      : 'Se quitará el comentario de <b>'+idsQuitarObs.length+'</b> causa(s). '+
+        (propias?'Se conservan las notas de funcionarios ('+propias+' causa(s)). ':'')+
+        '<br>Textos que se van a borrar:<div style="max-height:180px;overflow:auto;margin-top:6px;">'+
+        lista.map(function(t){ return '• '+escaparAtributo(t)+' <b>('+textos[t]+')</b>'; }).join('<br>')+'</div>';
+    document.getElementById('btnConfirmarObs').disabled = !idsQuitarObs.length;
+  }
+  document.getElementById('btnQuitarObsCarga').addEventListener('click', function(){
+    if(!estado.datosCargados){ mostrarToast('Espera a que termine de cargar la base.', 'error'); return; }
+    // se propone el mes más reciente que tenga comentarios de planilla
+    var meses = estado.causas.filter(function(c){ return String(c.observacion||'').trim(); }).map(mesDeRelacion).filter(Boolean).sort();
+    document.getElementById('obsMes').value = meses.length ? meses[meses.length-1] : '';
+    resumirQuitarObs();
+    modalQuitarObs.classList.remove('oculto');
+  });
+  document.getElementById('obsMes').addEventListener('change', resumirQuitarObs);
+  document.getElementById('btnCancelarObs').addEventListener('click', function(){ modalQuitarObs.classList.add('oculto'); });
+  document.getElementById('btnConfirmarObs').addEventListener('click', function(){
+    var btn = this, mes = document.getElementById('obsMes').value, n = idsQuitarObs.length;
+    if(!n) return;
+    btn.disabled = true; btn.textContent = 'Quitando...';
+    llamarServicio({accion:'quitarObservacionPlanilla', idsFila: idsQuitarObs, mes: mes}).then(function(datos){
+      aplicarParches(datos.parches, true);
+      refrescarVistasDerivadas();
+      modalQuitarObs.classList.add('oculto');
+      mostrarToast('Comentarios quitados en '+n+' causa(s).', 'exito');
+    }).catch(mostrarErrorGlobal).finally(function(){ btn.disabled = false; btn.textContent = 'Quitar comentarios'; });
   });
 
   /* ================= COMPLETAR MATERIAS Y QUITAR COMENTARIOS DE RECURSO ================= */
