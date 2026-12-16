@@ -809,6 +809,8 @@ tr.fila-inconsistente td{background:#fdf3e3!important;}
           <button class="btn btn-secundario" id="btnActualizarMaterias"><svg class="icono-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l1.93-1.93a5 5 0 0 0-7.07-7.07L10.5 5.5"/><path d="M14 11a5 5 0 0 0-7.07 0L5 12.93a5 5 0 0 0 7.07 7.07l1.43-1.43"/></svg> Actualizar materias desde Stock</button>
           <button class="btn btn-secundario" id="btnCargarRecursosHecho" title="Sube el inventario (hoja 'inventario causas') y marca el tipo de recurso de cada causa: Hecho, Casación o Apelación"><svg class="icono-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0L7 7zM17 7l-3 7a3 3 0 0 0 6 0l-3-7z"/></svg> Cargar tipos de recurso</button>
           <input type="file" id="archivoRecursosHecho" accept=".xlsx,.xls,.xlsm" class="oculto">
+          <button class="btn btn-secundario" id="btnCompletarMaterias" title="Sube el inventario: completa la materia de las causas que no la tienen y quita los comentarios que solo repiten el tipo de recurso">Completar materias (inventario)</button>
+          <input type="file" id="archivoCompletarMaterias" accept=".xlsx,.xls,.xlsm" class="oculto">
           <button class="btn btn-secundario" id="btnLimpiarFiltrosStock">Limpiar</button>
         </div>
         <div class="fila-filtros-rapidos">
@@ -1565,6 +1567,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         case 'cargarStock': return accionCargarStock(cuerpo.filas||[]);
         case 'actualizarMaterias': return accionActualizarMaterias();
         case 'marcarTiposRecurso': return accionMarcarTiposRecurso(cuerpo.mapa||{});
+        case 'completarDesdeInventario': return accionCompletarDesdeInventario(cuerpo.parches||[]);
         case 'registrarVistaSala': return accionRegistrarVistaSala(cuerpo.idsFila||[], cuerpo.fecha);
         case 'devolverADisponible': return accionDevolverADisponible(cuerpo.idsFila||[]);
         case 'generarRanking': return accionGenerarRanking();
@@ -1934,6 +1937,17 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       }
     });
   }
+  /** Textos de TIPO RECURSO del inventario. Un comentario de planilla que es solo uno de ellos no es una observación. */
+  function etiquetasRecursoDelLibro(mapa, libroXls){
+    libroXls.SheetNames.forEach(function(nombre){
+      var filas = XLSX.utils.sheet_to_json(libroXls.Sheets[nombre], {header:1, defval:''})
+        .filter(function(f){ return f.some(function(c){ return String(c).trim()!==''; }); });
+      var fe = detectarFilaEncabezados(filas, COLUMNAS_RECURSO);
+      if(fe<0) return;
+      var iRec = buscarColumnaExcel(filas[fe].map(String),'TIPORECURSO');
+      for(var i=fe+1; i<filas.length; i++){ var k = normalizarTxt(filas[i][iRec]); if(k) mapa[k] = true; }
+    });
+  }
   /** Columna TIPO (D/A): nunca debe tomar "TIPO RECURSO" ni "TIPO LIBRO" por contener la palabra. */
   function columnaTipo(headers){
     var norms = headers.map(normalizarTxt), exacta = norms.indexOf('TIPO');
@@ -1986,6 +2000,22 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         return { idFila:x.c.idFila, cambios:{ tipoRecurso:x.debe, recursoHecho: x.debe==='hecho' ? true : '' } };
       });
       return { ok:true, cambiadas:cambios.length, parches:parches };
+    });
+  }
+
+  /** Escribe la materia faltante y borra los comentarios que solo repetían el tipo de recurso. No toca las
+   *  observaciones escritas por las personas (campo "comentarios") ni la "última modificación". */
+  function accionCompletarDesdeInventario(parches){
+    return ejecutarEnLotes(parches, function(batch, lote){
+      lote.forEach(function(p){ batch.update(db.collection('causas').doc(String(p.idFila)), p.cambios); });
+    }).then(function(){
+      var mat = parches.filter(function(p){ return p.cambios.materia; }).length;
+      var com = parches.filter(function(p){ return p.cambios.observacion===''; }).length;
+      return db.collection('historial').add({
+        causaId:'', rol:'', anio:'', libro:'',
+        descripcion:'Desde inventario: materia completada en '+mat+' causa(s) y comentario de tipo de recurso quitado en '+com,
+        fecha: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function(e){ console.error('No se pudo registrar el resumen:', e); }).then(function(){ return { ok:true, parches:parches }; });
     });
   }
 
@@ -4019,6 +4049,55 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     lector.readAsArrayBuffer(archivo);
   });
 
+  /* ================= COMPLETAR MATERIAS Y QUITAR COMENTARIOS DE RECURSO ================= */
+  document.getElementById('btnCompletarMaterias').addEventListener('click', function(){
+    if(!estado.datosCargados){ mostrarToast('Espera a que termine de cargar la base.', 'error'); return; }
+    var inp = document.getElementById('archivoCompletarMaterias');
+    inp.value = '';
+    inp.click();
+  });
+  document.getElementById('archivoCompletarMaterias').addEventListener('change', function(){
+    var archivo = this.files[0];
+    if(!archivo) return;
+    var lector = new FileReader();
+    lector.onload = function(e){
+      var libroXls;
+      try{ libroXls = XLSX.read(new Uint8Array(e.target.result), {type:'array'}); }
+      catch(err){ mostrarToast('No se pudo leer el archivo. ¿Es un Excel válido (.xlsx/.xls)?', 'error'); return; }
+      var materias = {}, etiquetas = {};
+      materiasDelLibro(materias, libroXls);
+      etiquetasRecursoDelLibro(etiquetas, libroXls);
+      if(!Object.keys(materias).length || !Object.keys(etiquetas).length){ mostrarToast('El archivo no es el inventario: debe traer ROL, AÑO, TIPO LIBRO, TIPO RECURSO y MATERIA.', 'error'); return; }
+      var parches = [], conMateria = 0, conComentario = 0, seguiranSinMateria = 0;
+      estado.causas.forEach(function(c){
+        var cambios = {};
+        if(c.observacion && etiquetas[normalizarTxt(c.observacion)]){ cambios.observacion = ''; conComentario++; }
+        if(!String(c.materia||'').trim()){
+          var m = materias[claveCruce(c.rol, c.anio, c.libro)];
+          if(m){ cambios.materia = m; conMateria++; }
+          else if(cambios.observacion==='') seguiranSinMateria++;
+        }
+        if(Object.keys(cambios).length) parches.push({ idFila:c.idFila, cambios:cambios });
+      });
+      if(!parches.length){ mostrarToast('No hay nada que corregir con este inventario.', 'exito'); return; }
+      confirmarAccion(
+        'Se va a completar la MATERIA en '+conMateria+' causa(s) que hoy no la tienen y a quitar el comentario que solo repite el tipo de recurso en '+conComentario+' causa(s). '+
+        (seguiranSinMateria ? 'De estas últimas, '+seguiranSinMateria+' seguirán sin materia porque el inventario no la trae. ' : '')+
+        'No se reemplaza ninguna materia existente, no se tocan las observaciones escritas en la plataforma y no se elimina ninguna causa.',
+        {titulo:'Completar materias', textoOk:'Sí, corregir'}
+      ).then(function(ok){
+        if(!ok) return;
+        var btn = document.getElementById('btnCompletarMaterias'); btn.disabled = true;
+        return llamarServicio({accion:'completarDesdeInventario', parches: parches}).then(function(datos){
+          aplicarParches(datos.parches, true);
+          refrescarVistasDerivadas();
+          mostrarToast('Listo: materia completada en '+conMateria+' causa(s) y '+conComentario+' comentario(s) quitados.', 'exito');
+        }).catch(mostrarErrorGlobal).finally(function(){ btn.disabled = false; });
+      });
+    };
+    lector.readAsArrayBuffer(archivo);
+  });
+
   /* ================= EDICIÓN RÁPIDA DE ESTADO (inline) ================= */
   function guardarEstadoInline(sel, idFila, nuevoValor, valorAnterior){
     sel.disabled = true;
@@ -4756,7 +4835,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       return;
     }
 
-    var mapaRecursos = {}, mapaMaterias = {}, hojasRecurso = 0;
+    var mapaRecursos = {}, mapaMaterias = {}, etiquetasRecurso = {}, hojasRecurso = 0;
     var lector = new FileReader();
     lector.onload = function(e){
       var libro;
@@ -4767,6 +4846,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         return;
       }
       hojasRecurso += recursosDelLibro(mapaRecursos, libro);
+      etiquetasRecursoDelLibro(etiquetasRecurso, libro);
       var resultadoHoja = elegirHojaConColumnas(libro, ['ROL','LIBRO',['ANIO','ANO'],['FECHARELACION','FRELACION']], 'BASE');
       if(!resultadoHoja){
         mostrarToast('No se encontraron las columnas ROL, AÑO, LIBRO y FECHA RELACIÓN (o F/RELACION) en ninguna hoja del archivo. Revisa que esos encabezados existan (pueden tener otras columnas antes, no es necesario que sean la fila 1).', 'error');
@@ -4823,6 +4903,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         if(!m) motivos.push('Fecha relación no reconocida');
 
         if(!obj.materia) obj.materia = mapaMaterias[claveCruce(obj.rol, obj.anio, obj.libro)] || '';
+        if(obj.observacion && etiquetasRecurso[normalizarTxt(obj.observacion)]) obj.observacion = '';
         var recurso = mapaRecursos[claveCruce(obj.rol, obj.anio, obj.libro)] || '';
         if(recurso){ obj.tipoRecurso = recurso; if(recurso==='hecho') obj.recursoHecho = true; }
 
@@ -4840,7 +4921,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     var lectorInventario = new FileReader();
     lectorInventario.onload = function(e){
       var n = 0;
-      try{ var libroInv = XLSX.read(new Uint8Array(e.target.result), {type:'array'}); n = recursosDelLibro(mapaRecursos, libroInv); materiasDelLibro(mapaMaterias, libroInv); }
+      try{ var libroInv = XLSX.read(new Uint8Array(e.target.result), {type:'array'}); n = recursosDelLibro(mapaRecursos, libroInv); materiasDelLibro(mapaMaterias, libroInv); etiquetasRecursoDelLibro(etiquetasRecurso, libroInv); }
       catch(err){ n = 0; }
       if(!n){ mostrarToast('El inventario no tiene una hoja con las columnas ROL, AÑO, LIBRO y TIPO RECURSO.', 'error'); return; }
       hojasRecurso += n;
